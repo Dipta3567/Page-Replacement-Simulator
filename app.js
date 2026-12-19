@@ -343,10 +343,21 @@
   }
 
   // ---------- Events ----------
+  // "Run simulation" loads the string and starts the animation right away, and
+  // brings the results into view when they are below the fold (small screens).
+  // Before, it only reset to step 0 and waited for Play, so the click looked like
+  // it did nothing.
   el.form.addEventListener("submit", (e) => {
     e.preventDefault();
     const s = readSetup();
-    if (s) run(s.reference, s.frames);
+    if (!s) return;
+    run(s.reference, s.frames);
+    play();
+    const results = el.tabs[0].closest("[role='tablist']") || el.simPanel;
+    if (results.getBoundingClientRect().top > window.innerHeight * 0.6) {
+      const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      results.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+    }
   });
   el.framesDown.addEventListener("click", () => nudgeFrames(-1));
   el.framesUp.addEventListener("click", () => nudgeFrames(1));

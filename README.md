@@ -2,6 +2,8 @@
 
 An interactive, single-page web app that visualizes the FIFO, LRU and Optimal page replacement algorithms step by step and compares them on the same reference string.
 
+**📄 Live demo: [dipta3567.github.io/Page-Replacement-Simulator](https://dipta3567.github.io/Page-Replacement-Simulator/)** (hosted on GitHub Pages)
+
 ## Features
 
 - **Three algorithms:** FIFO (first in, first out), LRU (least recently used) and Optimal (replace the page needed furthest in the future).
@@ -33,8 +35,8 @@ There are no runtime or development dependencies to install.
 ### 1. Get the code
 
 ```bash
-git clone <your-repo-url>
-cd page-replacement
+git clone https://github.com/Dipta3567/Page-Replacement-Simulator.git
+cd Page-Replacement-Simulator
 ```
 
 ### 2. Run the app
@@ -74,7 +76,7 @@ The app has no environment variables, configuration files or secrets. The follow
 ## Usage
 
 1. Enter a reference string, click **Random string**, or choose an example from **Load an example…**.
-2. Set the number of frames (1 to 10) and click **Run simulation**.
+2. Set the number of frames (1 to 10) and click **Run simulation**. The animation starts at once, and on small screens the page scrolls down to it.
 3. Choose the **FIFO**, **LRU** or **Optimal** tab and use the playback controls, or click a table column to jump to that step.
 4. Open **Compare all three** to see the fault counts side by side and the faults-versus-frames chart.
 

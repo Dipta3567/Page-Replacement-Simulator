@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Page Replacement Simulator: FIFO, LRU and Optimal</title>
+  <meta name="description" content="Step through FIFO, LRU and Optimal page replacement with a textbook-style table and a side-by-side comparison." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f1c3d'/%3E%3Crect x='6' y='7' width='20' height='5' rx='1.5' fill='%238b6cff'/%3E%3Crect x='6' y='14' width='20' height='5' rx='1.5' fill='%233dd68c'/%3E%3Crect x='6' y='21' width='20' height='5' rx='1.5' fill='%23ff6b6b'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the simulator</a>
+
+  <header class="site-head">
+    <div class="wrap head-inner">
+      <div class="logo" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div>
+        <h1>Page replacement simulator</h1>
+        <p class="lede">Type a reference string, pick a frame count, and watch FIFO, LRU and Optimal decide which page to throw out.</p>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <!-- Setup -->
+    <form id="setup" class="setup" novalidate>
+      <div class="field grow">
+        <label for="refInput">Reference string</label>
+        <input id="refInput" name="reference" type="text" inputmode="numeric" autocomplete="off" spellcheck="false"
+               aria-describedby="refHelp refError" />
+        <p id="refHelp" class="help">Page numbers 0 to 999, separated by spaces or commas. Up to 60 pages.</p>
+      </div>
+
+      <div class="field">
+        <label for="framesInput">Frames</label>
+        <div class="stepper">
+          <button type="button" class="icon-btn" id="framesDown" aria-label="One frame fewer">−</button>
+          <input id="framesInput" name="frames" type="number" min="1" max="10" value="3" inputmode="numeric" />
+          <button type="button" class="icon-btn" id="framesUp" aria-label="One frame more">+</button>
+        </div>
+      </div>
+
+      <div class="setup-actions">
+        <button type="submit" class="btn primary">Run simulation</button>
+        <button type="button" class="btn" id="randomBtn">Random string</button>
+        <label class="sr-only" for="exampleSelect">Load an example</label>
+        <select id="exampleSelect" class="btn select">
+          <option value="">Load an example…</option>
+          <option value="classic">Textbook string (20 pages)</option>
+          <option value="belady">Belady's anomaly string</option>
+          <option value="loop">Looping string (bad for LRU)</option>
+        </select>
+      </div>
+
+      <p id="refError" class="error" role="alert" hidden></p>
+    </form>
+
+    <!-- Tabs -->
+    <div class="tabs" role="tablist" aria-label="Algorithm">
+      <button role="tab" id="tab-FIFO" aria-controls="panel-sim" data-view="FIFO">FIFO <small>first in, first out</small></button>
+      <button role="tab" id="tab-LRU" aria-controls="panel-sim" data-view="LRU">LRU <small>least recently used</small></button>
+      <button role="tab" id="tab-OPTIMAL" aria-controls="panel-sim" data-view="OPTIMAL">Optimal <small>needed furthest ahead</small></button>
+      <button role="tab" id="tab-COMPARE" aria-controls="panel-compare" data-view="COMPARE">Compare all three</button>
+    </div>
+
+    <!-- Single algorithm -->
+    <section id="panel-sim" role="tabpanel" class="view">
+      <div class="player" aria-label="Playback">
+        <div class="player-buttons">
+          <button type="button" class="icon-btn" id="firstBtn" aria-label="Go to start" title="Start (Home)">⏮</button>
+          <button type="button" class="icon-btn" id="backBtn" aria-label="Step back" title="Step back (←)">◀</button>
+          <button type="button" class="btn primary play" id="playBtn" title="Play or pause (Space)">Play</button>
+          <button type="button" class="icon-btn" id="stepBtn" aria-label="Step forward" title="Step forward (→)">▶</button>
+          <button type="button" class="icon-btn" id="lastBtn" aria-label="Go to end" title="End (End)">⏭</button>
+        </div>
+        <div class="speed">
+          <label for="speedInput">Speed</label>
+          <input id="speedInput" type="range" min="1" max="5" step="1" value="3" aria-valuetext="Normal" />
+        </div>
+        <p class="progress" id="progressText" aria-live="polite">Step 0 of 0</p>
+      </div>
+
+      <div class="now-grid">
+        <div class="now card">
+          <div class="request">
+            <span class="request-label">Requested page</span>
+            <span class="request-page" id="nowPage">–</span>
+            <span class="badge" id="nowBadge" hidden></span>
+          </div>
+          <div class="sockets" id="sockets" aria-label="Frames in memory"></div>
+          <p class="reason" id="nowReason">Press Play or Step to begin.</p>
+        </div>
+
+        <dl class="stats card" id="stats">
+          <div><dt>Page faults</dt><dd class="fault" id="statFaults">0</dd></div>
+          <div><dt>Hits</dt><dd class="hit" id="statHits">0</dd></div>
+          <div><dt>Fault rate</dt><dd id="statFaultRate">0%</dd></div>
+          <div><dt>Hit rate</dt><dd id="statHitRate">0%</dd></div>
+        </dl>
+      </div>
+
+      <div class="card table-card">
+        <div class="card-head">
+          <h2>Step-by-step table</h2>
+          <p class="legend"><span class="key k-fault"></span>Fault, new page loaded <span class="key k-hit"></span>Hit <span class="key k-cur"></span>Current step</p>
+        </div>
+        <div class="table-scroll" tabindex="0" aria-label="Step table, scrolls sideways">
+          <table class="timeline" id="timeline"></table>
+        </div>
+        <p class="hint">Click any column to jump to that step.</p>
+      </div>
+
+      <details class="card log-card">
+        <summary>What happened at each step</summary>
+        <ol class="log" id="log"></ol>
+      </details>
+    </section>
+
+    <!-- Compare -->
+    <section id="panel-compare" role="tabpanel" class="view" hidden>
+      <div class="card">
+        <div class="card-head">
+          <h2>Same string, same frames</h2>
+          <p class="sub" id="compareSub"></p>
+        </div>
+        <div class="compare-rows" id="compareRows"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Faults as frames grow</h2>
+          <p class="sub">Each line reruns the string with 1 to 10 frames.</p>
+        </div>
+        <div id="chart" class="chart"></div>
+        <p class="note" id="beladyNote" hidden></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-foot wrap">
+    <p>Keyboard: Space plays or pauses, the arrow keys step, Home and End jump.</p>
+  </footer>
+
+  <script src="algorithms.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
